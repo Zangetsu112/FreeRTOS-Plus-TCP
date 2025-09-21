@@ -838,6 +838,7 @@
                 case eSYN_RECEIVED: /* (server) we've had a SYN, replied with SYN+SCK
                                      * expect a ACK and do nothing. */
                     xSendLength = prvHandleSynReceived( pxSocket, *( ppxNetworkBuffer ), ulReceiveLength, uxOptionsLength );
+                    printf("In SYN_RECEIVED %d\n", xSendLength);
                     break;
 
                 case eESTABLISHED: /* (server + client) an open connection, data

@@ -4298,7 +4298,7 @@ void vSocketWakeUpUser( FreeRTOS_Socket_t * pxSocket )
                 xByteCount = prvRecvData( pxSocket, pvBuffer, uxBufferLength, xFlags );
             }
         } /* prvValidSocket() */
-
+        // FreeRTOS_debug_printf(("FreeRTOS_recv at: %d", xTaskGetTickCount()));
         return xByteCount;
     }
 
@@ -4657,6 +4657,8 @@ void vSocketWakeUpUser( FreeRTOS_Socket_t * pxSocket )
         {
             /* prvTCPSendLoop() will try to send as many bytes as possible,
              * returning number of bytes that have been queued for transmission.. */
+            // FreeRTOS_debug_printf(("FreeRTOS_send %d: %s", xTaskGetTickCount(), pvBuffer)); 
+            printf("Tx Time: %ld, Tx: %s", xTaskGetTickCount(), pvBuffer);
             xByteCount = prvTCPSendLoop( pxSocket, pvBuffer, uxDataLength, xFlags );
 
             if( xByteCount == 0 )
@@ -4678,8 +4680,7 @@ void vSocketWakeUpUser( FreeRTOS_Socket_t * pxSocket )
                     xByteCount = ( BaseType_t ) -pdFREERTOS_ERRNO_ENOSPC;
                 }
             }
-        }
-
+        } 
         return xByteCount;
     }
 
@@ -6091,13 +6092,13 @@ BaseType_t FreeRTOS_GetIPType( ConstSocket_t xSocket )
                  pxIterator = listGET_NEXT( pxIterator ) )
             {
                 FreeRTOS_Socket_t * pxSocket = ( ( FreeRTOS_Socket_t * ) listGET_LIST_ITEM_OWNER( pxIterator ) );
-
                 if( pxSocket->pxSocketSet != pxSocketSet )
                 {
                     /* Socket does not belong to this select group. */
                     continue;
                 }
 
+                /*FreeRTOS_debug_printf(("Sending Select to socket %p\n", pxSocket));*/
                 xSocketBits = 0;
 
                 #if ( ipconfigUSE_TCP == 1 )

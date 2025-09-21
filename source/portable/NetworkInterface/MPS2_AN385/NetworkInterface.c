@@ -49,7 +49,7 @@
 /* Sets the size of the stack (in words, not bytes) of the task that reads bytes
  * from the network. */
 #ifndef nwRX_TASK_STACK_SIZE
-    #define nwRX_TASK_STACK_SIZE    ( configMINIMAL_STACK_SIZE * 2 )
+    #define nwRX_TASK_STACK_SIZE    ( configMINIMAL_STACK_SIZE * 8 )
 #endif
 
 #ifndef nwETHERNET_RX_HANDLER_TASK_PRIORITY
@@ -240,6 +240,7 @@ void EthernetISR( void )
 
 static BaseType_t xMPS2_NetworkInterfaceInitialise( NetworkInterface_t * pxInterface )
 {
+    printf("Inside xMPS2 ethernet initialization\n");
     const struct smsc9220_eth_dev_t * dev = &SMSC9220_ETH_DEV;
     const uint32_t ulEthernetIRQ = 13UL;
     BaseType_t xReturn = pdFAIL;

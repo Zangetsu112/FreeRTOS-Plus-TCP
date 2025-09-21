@@ -59,6 +59,7 @@
 #include "FreeRTOS_DNS.h"
 #include "FreeRTOS_Routing.h"
 #include "FreeRTOS_ND.h"
+#include "string.h"
 
 /** @brief Time delay between repeated attempts to initialise the network hardware. */
 #ifndef ipINITIALISATION_RETRY_DELAY
@@ -250,7 +251,7 @@ static void prvProcessIPEventsAndTimers( void )
     TickType_t xNextIPSleep;
     FreeRTOS_Socket_t * pxSocket;
     struct freertos_sockaddr xAddress;
-
+    
     ipconfigWATCHDOG_TIMER();
 
     /* Check the ARP, DHCP and TCP timers to see if there is any periodic
@@ -285,10 +286,11 @@ static void prvProcessIPEventsAndTimers( void )
     #endif /* ipconfigCHECK_IP_QUEUE_SPACE */
 
     iptraceNETWORK_EVENT_RECEIVED( xReceivedEvent.eEventType );
-
+    /*printf("Event and Timers: Event recieved \n ");*/
     switch( xReceivedEvent.eEventType )
     {
         case eNetworkDownEvent:
+            /*printf("Network down event \n");*/
             /* Attempt to establish a connection. */
             prvProcessNetworkDownEvent( ( ( NetworkInterface_t * ) xReceivedEvent.pvData ) );
             break;
@@ -298,6 +300,17 @@ static void prvProcessIPEventsAndTimers( void )
             /* The network hardware driver has received a new packet.  A
              * pointer to the received buffer is located in the pvData member
              * of the received event structure. */
+
+            if (((NetworkBufferDescriptor_t *) xReceivedEvent.pvData)->pucEthernetBuffer[54] == 'M') {
+                char rx_msg[32];
+                memcpy(rx_msg, &((NetworkBufferDescriptor_t *) xReceivedEvent.pvData)->pucEthernetBuffer[54], 31);
+                rx_msg[31] = '\0';
+                // FreeRTOS_debug_printf(("Network Rx event: Message: %s Timer: %ld \n", rx_msg, xTaskGetTickCount()));
+                printf("Rx Time: %ld, Rx: %s\n", xTaskGetTickCount(), rx_msg);
+            }
+            /*for (int i = 0; i< ((NetworkBufferDescriptor_t *) (xReceivedEvent.pvData))->xDataLength; i++) {*/
+            /*    printf("%s", ((NetworkBufferDescriptor_t *) (xReceivedEvent.pvData))->pucEthernetBuffer[i]);*/
+            /*}*/
             prvHandleEthernetPacket( ( NetworkBufferDescriptor_t * ) xReceivedEvent.pvData );
             break;
 
@@ -310,6 +323,8 @@ static void prvProcessIPEventsAndTimers( void )
 
         case eARPTimerEvent:
             /* The ARP timer has expired, process the ARP cache. */
+
+            /*printf("Network ARP Timer event \n");*/
             #if ( ipconfigUSE_IPv4 != 0 )
                 vARPAgeCache();
             #endif /* ( ipconfigUSE_IPv4 != 0 ) */
@@ -327,6 +342,9 @@ static void prvProcessIPEventsAndTimers( void )
              * usLocalPort. vSocketBind() will actually bind the socket and the
              * API will unblock as soon as the eSOCKET_BOUND event is
              * triggered. */
+
+            printf("Network Bind event \n");
+
             pxSocket = ( ( FreeRTOS_Socket_t * ) xReceivedEvent.pvData );
             xAddress.sin_len = ( uint8_t ) sizeof( xAddress );
 
@@ -368,11 +386,11 @@ static void prvProcessIPEventsAndTimers( void )
             break;
 
         case eSocketCloseEvent:
-
             /* The user API FreeRTOS_closesocket() has sent a message to the
              * IP-task to actually close a socket. This is handled in
              * vSocketClose().  As the socket gets closed, there is no way to
              * report back to the API, so the API won't wait for the result */
+            printf("Socket closed Event\n");
             ( void ) vSocketClose( ( ( FreeRTOS_Socket_t * ) xReceivedEvent.pvData ) );
             break;
 
@@ -381,10 +399,13 @@ static void prvProcessIPEventsAndTimers( void )
             /* The network stack has generated a packet to send.  A
              * pointer to the generated buffer is located in the pvData
              * member of the received event structure. */
+            /*printf("Stack Tx Event\n");*/
+            printf("Stack Tx Event\n");
             vProcessGeneratedUDPPacket( ( NetworkBufferDescriptor_t * ) xReceivedEvent.pvData );
             break;
 
         case eDHCPEvent:
+            /*printf("DHCP Event\n");*/
             prvCallDHCP_RA_Handler( ( ( NetworkEndPoint_t * ) xReceivedEvent.pvData ) );
             break;
 
@@ -393,6 +414,7 @@ static void prvProcessIPEventsAndTimers( void )
             /* FreeRTOS_select() has got unblocked by a socket event,
              * vSocketSelect() will check which sockets actually have an event
              * and update the socket field xSocketBits. */
+
             #if ( ipconfigSUPPORT_SELECT_FUNCTION == 1 )
             #if ( ipconfigSELECT_USES_NOTIFY != 0 )
                 {
@@ -403,12 +425,14 @@ static void prvProcessIPEventsAndTimers( void )
             #else
                 {
                     vSocketSelect( ( ( SocketSelect_t * ) xReceivedEvent.pvData ) );
+                    // printf("Socket Select Event to SocketSet %p\n", ( SocketSelect_t * ) xReceivedEvent.pvData);
                 }
             #endif /* ( ipconfigSELECT_USES_NOTIFY != 0 ) */
             #endif /* ipconfigSUPPORT_SELECT_FUNCTION == 1 */
             break;
 
         case eSocketSignalEvent:
+            /*printf("Socket Signal Event\n");*/
             #if ( ipconfigSUPPORT_SIGNALS != 0 )
 
                 /* Some task wants to signal the user of this socket in
@@ -418,6 +442,7 @@ static void prvProcessIPEventsAndTimers( void )
             break;
 
         case eTCPTimerEvent:
+            /*printf("TCP Timer Event\n");*/
             #if ( ipconfigUSE_TCP == 1 )
 
                 /* Simply mark the TCP timer as expired so it gets processed
@@ -428,6 +453,7 @@ static void prvProcessIPEventsAndTimers( void )
 
         case eTCPAcceptEvent:
 
+            printf("TCP Accept Event\n");
             /* The API FreeRTOS_accept() was called, the IP-task will now
              * check if the listening socket (communicated in pvData) actually
              * received a new connection. */
@@ -464,10 +490,12 @@ static void prvProcessIPEventsAndTimers( void )
             break;
 
         case eNoEvent:
+            /*printf("No Event\n");*/
             /* xQueueReceive() returned because of a normal time-out. */
             break;
 
         default:
+            printf("Default\n");
             /* Should not get here. */
             break;
     }
